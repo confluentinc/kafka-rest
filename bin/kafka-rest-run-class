@@ -66,6 +66,15 @@ else
   JAVA="$JAVA_HOME/bin/java"
 fi
 
+# Detect OpenJ9. The probe runs without the JVM option variables (in a subshell only), so agents
+# in them don't load and their "Picked up ..." line isn't mistaken for the JVM name.
+JAVA_VERSION_OUTPUT=$(unset JAVA_TOOL_OPTIONS JDK_JAVA_OPTIONS _JAVA_OPTIONS OPENJ9_JAVA_OPTIONS IBM_JAVA_OPTIONS; "$JAVA" -version 2>&1)
+if [[ "$JAVA_VERSION_OUTPUT" == *"OpenJ9"* ]]; then
+  JAVA_VM_OPENJ9=true
+else
+  JAVA_VM_OPENJ9=false
+fi
+
 # Memory options
 if [ -z "$KAFKAREST_HEAP_OPTS" ]; then
   KAFKAREST_HEAP_OPTS="-Xmx256M"
@@ -73,7 +82,22 @@ fi
 
 # JVM performance options
 if [ -z "$KAFKAREST_JVM_PERFORMANCE_OPTS" ]; then
-  KAFKAREST_JVM_PERFORMANCE_OPTS="-server -XX:+UseG1GC -XX:MaxGCPauseMillis=20 -XX:InitiatingHeapOccupancyPercent=35 -XX:+ExplicitGCInvokesConcurrent -Djava.awt.headless=true"
+  if [ "$JAVA_VM_OPENJ9" = "true" ]; then
+    # OpenJ9 ignores the HotSpot GC flags and runs its default gencon policy.
+    KAFKAREST_JVM_PERFORMANCE_OPTS="-server -Djava.awt.headless=true"
+  else
+    KAFKAREST_JVM_PERFORMANCE_OPTS="-server -XX:+UseG1GC -XX:MaxGCPauseMillis=20 -XX:InitiatingHeapOccupancyPercent=35 -XX:+ExplicitGCInvokesConcurrent -Djava.awt.headless=true"
+  fi
+fi
+
+# OpenJ9 writes core, heap, javacore and snap dumps on OutOfMemoryError; HotSpot writes none.
+# Placed first on the java command line, so the script's *_OPTS variables override it.
+OPENJ9_DEFAULT_OPTS=""
+if [ "$JAVA_VM_OPENJ9" = "true" ]; then
+  OPENJ9_DEFAULT_OPTS="-XX:-HeapDumpOnOutOfMemoryError"
+  if [ -d "$LOG_DIR" ]; then
+    OPENJ9_DEFAULT_OPTS="-Xdump:directory=$LOG_DIR $OPENJ9_DEFAULT_OPTS"
+  fi
 fi
 
 MAIN=$1
@@ -103,7 +127,9 @@ fi
 
 # Launch mode
 if [ "x$DAEMON_MODE" = "xtrue" ]; then
-  nohup $JAVA $KAFKAREST_HEAP_OPTS $KAFKAREST_JVM_PERFORMANCE_OPTS $KAFKAREST_JMX_OPTS $KAFKAREST_LOG4J_OPTS -cp $CLASSPATH $KAFKAREST_OPTS "$MAIN" "$@" 2>&1 < /dev/null &
+  # shellcheck disable=SC2086
+  nohup $JAVA $OPENJ9_DEFAULT_OPTS $KAFKAREST_HEAP_OPTS $KAFKAREST_JVM_PERFORMANCE_OPTS $KAFKAREST_JMX_OPTS $KAFKAREST_LOG4J_OPTS -cp $CLASSPATH $KAFKAREST_OPTS "$MAIN" "$@" 2>&1 < /dev/null &
 else
-  exec $JAVA $KAFKAREST_HEAP_OPTS $KAFKAREST_JVM_PERFORMANCE_OPTS $KAFKAREST_JMX_OPTS $KAFKAREST_LOG4J_OPTS -cp $CLASSPATH $KAFKAREST_OPTS "$MAIN" "$@"
+  # shellcheck disable=SC2086
+  exec $JAVA $OPENJ9_DEFAULT_OPTS $KAFKAREST_HEAP_OPTS $KAFKAREST_JVM_PERFORMANCE_OPTS $KAFKAREST_JMX_OPTS $KAFKAREST_LOG4J_OPTS -cp $CLASSPATH $KAFKAREST_OPTS "$MAIN" "$@"
 fi
