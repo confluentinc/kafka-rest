@@ -88,7 +88,8 @@ public abstract class SchemaProduceConsumeTest extends ClusterTestHarness {
                         /* autoOffsetReset= */ null,
                         /* autoCommitEnable= */ null,
                         /* responseMinBytes= */ null,
-                        /* requestWaitMs= */ null),
+                        /* requestWaitMs= */ null,
+                        /* keyFormat= */ null),
                     Versions.KAFKA_V2_JSON));
 
     assertEquals(Status.OK.getStatusCode(), createConsumerInstanceResponse.getStatus());
