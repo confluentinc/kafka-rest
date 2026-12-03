@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.TextNode;
 import io.confluent.kafkarest.ConsumerInstanceId;
+import io.confluent.kafkarest.ConsumerRecordAndSize;
 import io.confluent.kafkarest.KafkaRestConfig;
 import io.confluent.kafkarest.converters.AvroConverter;
 import io.confluent.kafkarest.entities.ConsumerInstanceConfig;
@@ -47,7 +48,23 @@ public class SchemaKafkaConsumerStateTest {
     assertTrue(record.getKey().isNull());
   }
 
+  @Test
+  public void createConsumerRecordAndSize_escapedStringKey_countsItsJsonSize() {
+    // 100 NUL characters are 100 UTF-8 bytes, but each becomes \u0000 in the JSON response.
+    String key = new String(new char[100]);
+
+    long size = createConsumerRecordAndSize(key).getSize();
+
+    // The key's JSON is 602 bytes: 100 * 6 escaped characters and two quotes. The value
+    // "value" adds its own JSON size, as the Avro converter counts it.
+    assertEquals(602 + "\"value\"".length(), size);
+  }
+
   private static ConsumerRecord<JsonNode, JsonNode> createConsumerRecord(String key) {
+    return createConsumerRecordAndSize(key).getRecord();
+  }
+
+  private static ConsumerRecordAndSize<JsonNode, JsonNode> createConsumerRecordAndSize(String key) {
     SchemaKafkaConsumerState state =
         new SchemaKafkaConsumerState(
             new KafkaRestConfig(new Properties()),
@@ -63,9 +80,7 @@ public class SchemaKafkaConsumerStateTest {
             new ConsumerInstanceId("group", "instance"),
             new MockConsumer<>(OffsetResetStrategy.EARLIEST, "group"),
             new AvroConverter());
-    return state
-        .createConsumerRecord(
-            new org.apache.kafka.clients.consumer.ConsumerRecord<>("topic", 0, 42L, key, "value"))
-        .getRecord();
+    return state.createConsumerRecord(
+        new org.apache.kafka.clients.consumer.ConsumerRecord<>("topic", 0, 42L, key, "value"));
   }
 }

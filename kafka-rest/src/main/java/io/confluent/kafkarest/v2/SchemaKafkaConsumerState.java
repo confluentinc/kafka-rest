@@ -69,7 +69,9 @@ public final class SchemaKafkaConsumerState
     if (key == null) {
       return new SchemaConverter.JsonNodeAndSize(NullNode.getInstance(), 0);
     }
+    // The size of the JSON the response contains, as the schema converters count it.
+    TextNode keyNode = TextNode.valueOf(key);
     return new SchemaConverter.JsonNodeAndSize(
-        TextNode.valueOf(key), key.getBytes(StandardCharsets.UTF_8).length);
+        keyNode, keyNode.toString().getBytes(StandardCharsets.UTF_8).length);
   }
 }
