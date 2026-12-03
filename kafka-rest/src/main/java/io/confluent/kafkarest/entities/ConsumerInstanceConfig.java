@@ -21,6 +21,9 @@ import jakarta.annotation.Nullable;
 @AutoValue
 public abstract class ConsumerInstanceConfig {
 
+  /** The {@link #getKeyFormat()} that decodes keys as UTF-8 strings. */
+  public static final String KEY_FORMAT_STRING = "string";
+
   ConsumerInstanceConfig() {}
 
   @Nullable
@@ -43,6 +46,10 @@ public abstract class ConsumerInstanceConfig {
   @Nullable
   public abstract Integer getRequestWaitMs();
 
+  /** How keys are decoded instead of {@link #getFormat()}; null decodes them like values. */
+  @Nullable
+  public abstract String getKeyFormat();
+
   public static ConsumerInstanceConfig create(EmbeddedFormat format) {
     return create(
         /* id= */ null,
@@ -51,7 +58,8 @@ public abstract class ConsumerInstanceConfig {
         /* autoOffsetReset= */ null,
         /* autoCommitEnable= */ null,
         /* responseMinBytes= */ null,
-        /* requestWaitMs= */ null);
+        /* requestWaitMs= */ null,
+        /* keyFormat= */ null);
   }
 
   public static ConsumerInstanceConfig create(
@@ -61,8 +69,16 @@ public abstract class ConsumerInstanceConfig {
       @Nullable String autoOffsetReset,
       @Nullable String autoCommitEnable,
       @Nullable Integer responseMinBytes,
-      @Nullable Integer requestWaitMs) {
+      @Nullable Integer requestWaitMs,
+      @Nullable String keyFormat) {
     return new AutoValue_ConsumerInstanceConfig(
-        id, name, format, autoOffsetReset, autoCommitEnable, responseMinBytes, requestWaitMs);
+        id,
+        name,
+        format,
+        autoOffsetReset,
+        autoCommitEnable,
+        responseMinBytes,
+        requestWaitMs,
+        keyFormat);
   }
 }
