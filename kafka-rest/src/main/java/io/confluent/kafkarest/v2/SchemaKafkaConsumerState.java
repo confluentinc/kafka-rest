@@ -21,6 +21,7 @@ import io.confluent.kafkarest.ConsumerRecordAndSize;
 import io.confluent.kafkarest.KafkaRestConfig;
 import io.confluent.kafkarest.converters.SchemaConverter;
 import io.confluent.kafkarest.entities.ConsumerInstanceConfig;
+import java.util.UUID;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 
@@ -46,15 +47,40 @@ public final class SchemaKafkaConsumerState
   @Override
   public ConsumerRecordAndSize<JsonNode, JsonNode> createConsumerRecord(
       ConsumerRecord<Object, Object> record) {
-    SchemaConverter.JsonNodeAndSize keyNode = schemaConverter.toJson(record.key());
-    SchemaConverter.JsonNodeAndSize valueNode = schemaConverter.toJson(record.value());
+    SchemaConverter.JsonNodeAndSize keyNode = schemaConverter.toJson(withoutSchemaId(record.key()));
+    SchemaConverter.JsonNodeAndSize valueNode =
+        schemaConverter.toJson(withoutSchemaId(record.value()));
     return new ConsumerRecordAndSize<>(
         io.confluent.kafkarest.entities.ConsumerRecord.create(
             record.topic(),
             keyNode.getJson(),
             valueNode.getJson(),
             record.partition(),
-            record.offset()),
+            record.offset(),
+            schemaIdOf(record.key()),
+            schemaIdOf(record.value()),
+            schemaGuidOf(record.key()),
+            schemaGuidOf(record.value())),
         keyNode.getSize() + valueNode.getSize());
+  }
+
+  private static Object withoutSchemaId(Object data) {
+    return data instanceof AbstractSchemaIdDeserializer.ValueWithSchemaId
+        ? ((AbstractSchemaIdDeserializer.ValueWithSchemaId) data).getValue()
+        : data;
+  }
+
+  private static Integer schemaIdOf(Object data) {
+    return data instanceof AbstractSchemaIdDeserializer.ValueWithSchemaId
+        ? ((AbstractSchemaIdDeserializer.ValueWithSchemaId) data).getSchemaId()
+        : null;
+  }
+
+  private static String schemaGuidOf(Object data) {
+    if (!(data instanceof AbstractSchemaIdDeserializer.ValueWithSchemaId)) {
+      return null;
+    }
+    UUID guid = ((AbstractSchemaIdDeserializer.ValueWithSchemaId) data).getSchemaGuid();
+    return guid != null ? guid.toString() : null;
   }
 }

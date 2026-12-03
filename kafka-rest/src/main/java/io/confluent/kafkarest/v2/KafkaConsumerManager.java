@@ -262,24 +262,17 @@ public class KafkaConsumerManager {
 
     switch (instanceConfig.getFormat()) {
       case AVRO:
-        props.put("key.deserializer", "io.confluent.kafka.serializers.KafkaAvroDeserializer");
-        props.put("value.deserializer", "io.confluent.kafka.serializers.KafkaAvroDeserializer");
+        props.put("key.deserializer", "io.confluent.kafkarest.v2.SchemaIdAvroDeserializer");
+        props.put("value.deserializer", "io.confluent.kafkarest.v2.SchemaIdAvroDeserializer");
         break;
       case JSONSCHEMA:
-        props.put(
-            "key.deserializer", "io.confluent.kafka.serializers.json.KafkaJsonSchemaDeserializer");
-        props.put(
-            "value.deserializer",
-            "io.confluent.kafka.serializers.json.KafkaJsonSchemaDeserializer");
+        props.put("key.deserializer", "io.confluent.kafkarest.v2.SchemaIdJsonSchemaDeserializer");
+        props.put("value.deserializer", "io.confluent.kafkarest.v2.SchemaIdJsonSchemaDeserializer");
         props.put("json.type.allowed.packages", "");
         break;
       case PROTOBUF:
-        props.put(
-            "key.deserializer",
-            "io.confluent.kafka.serializers.protobuf.KafkaProtobufDeserializer");
-        props.put(
-            "value.deserializer",
-            "io.confluent.kafka.serializers.protobuf.KafkaProtobufDeserializer");
+        props.put("key.deserializer", "io.confluent.kafkarest.v2.SchemaIdProtobufDeserializer");
+        props.put("value.deserializer", "io.confluent.kafkarest.v2.SchemaIdProtobufDeserializer");
         break;
       case JSON:
       case BINARY:
