@@ -37,18 +37,26 @@ public final class SchemaConsumerRecord {
 
   @PositiveOrZero @Nullable private final Long offset;
 
+  @Nullable private final Integer keySchemaId;
+
+  @Nullable private final Integer valueSchemaId;
+
   @JsonCreator
   private SchemaConsumerRecord(
       @JsonProperty("topic") @Nullable String topic,
       @JsonProperty("key") @Nullable JsonNode key,
       @JsonProperty("value") @Nullable JsonNode value,
       @JsonProperty("partition") @Nullable Integer partition,
-      @JsonProperty("offset") @Nullable Long offset) {
+      @JsonProperty("offset") @Nullable Long offset,
+      @JsonProperty("key_schema_id") @Nullable Integer keySchemaId,
+      @JsonProperty("value_schema_id") @Nullable Integer valueSchemaId) {
     this.topic = topic;
     this.key = key;
     this.value = value;
     this.partition = partition;
     this.offset = offset;
+    this.keySchemaId = keySchemaId;
+    this.valueSchemaId = valueSchemaId;
   }
 
   @JsonProperty
@@ -81,6 +89,18 @@ public final class SchemaConsumerRecord {
     return offset;
   }
 
+  @JsonProperty("key_schema_id")
+  @Nullable
+  public Integer getKeySchemaId() {
+    return keySchemaId;
+  }
+
+  @JsonProperty("value_schema_id")
+  @Nullable
+  public Integer getValueSchemaId() {
+    return valueSchemaId;
+  }
+
   public static SchemaConsumerRecord fromConsumerRecord(ConsumerRecord<JsonNode, JsonNode> record) {
     if (record.getPartition() < 0) {
       throw new IllegalArgumentException();
@@ -93,7 +113,9 @@ public final class SchemaConsumerRecord {
         record.getKey(),
         record.getValue(),
         record.getPartition(),
-        record.getOffset());
+        record.getOffset(),
+        record.getKeySchemaId(),
+        record.getValueSchemaId());
   }
 
   public ConsumerRecord<JsonNode, JsonNode> toConsumerRecord() {
@@ -106,7 +128,7 @@ public final class SchemaConsumerRecord {
     if (offset == null || offset < 0) {
       throw new IllegalStateException();
     }
-    return ConsumerRecord.create(topic, key, value, partition, offset);
+    return ConsumerRecord.create(topic, key, value, partition, offset, keySchemaId, valueSchemaId);
   }
 
   @Override
@@ -122,12 +144,14 @@ public final class SchemaConsumerRecord {
         && Objects.equals(key, that.key)
         && Objects.equals(value, that.value)
         && Objects.equals(partition, that.partition)
-        && Objects.equals(offset, that.offset);
+        && Objects.equals(offset, that.offset)
+        && Objects.equals(keySchemaId, that.keySchemaId)
+        && Objects.equals(valueSchemaId, that.valueSchemaId);
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(topic, key, value, partition, offset);
+    return Objects.hash(topic, key, value, partition, offset, keySchemaId, valueSchemaId);
   }
 
   @Override
@@ -138,6 +162,8 @@ public final class SchemaConsumerRecord {
         .add("value=" + value)
         .add("partition=" + partition)
         .add("offset=" + offset)
+        .add("keySchemaId=" + keySchemaId)
+        .add("valueSchemaId=" + valueSchemaId)
         .toString();
   }
 }

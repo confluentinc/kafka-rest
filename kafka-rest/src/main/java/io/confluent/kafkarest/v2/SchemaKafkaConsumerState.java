@@ -46,15 +46,30 @@ public final class SchemaKafkaConsumerState
   @Override
   public ConsumerRecordAndSize<JsonNode, JsonNode> createConsumerRecord(
       ConsumerRecord<Object, Object> record) {
-    SchemaConverter.JsonNodeAndSize keyNode = schemaConverter.toJson(record.key());
-    SchemaConverter.JsonNodeAndSize valueNode = schemaConverter.toJson(record.value());
+    SchemaConverter.JsonNodeAndSize keyNode = schemaConverter.toJson(withoutSchemaId(record.key()));
+    SchemaConverter.JsonNodeAndSize valueNode =
+        schemaConverter.toJson(withoutSchemaId(record.value()));
     return new ConsumerRecordAndSize<>(
         io.confluent.kafkarest.entities.ConsumerRecord.create(
             record.topic(),
             keyNode.getJson(),
             valueNode.getJson(),
             record.partition(),
-            record.offset()),
+            record.offset(),
+            schemaIdOf(record.key()),
+            schemaIdOf(record.value())),
         keyNode.getSize() + valueNode.getSize());
+  }
+
+  private static Object withoutSchemaId(Object data) {
+    return data instanceof SchemaIdDeserializer.ValueWithSchemaId
+        ? ((SchemaIdDeserializer.ValueWithSchemaId) data).getValue()
+        : data;
+  }
+
+  private static Integer schemaIdOf(Object data) {
+    return data instanceof SchemaIdDeserializer.ValueWithSchemaId
+        ? ((SchemaIdDeserializer.ValueWithSchemaId) data).getSchemaId()
+        : null;
   }
 }
