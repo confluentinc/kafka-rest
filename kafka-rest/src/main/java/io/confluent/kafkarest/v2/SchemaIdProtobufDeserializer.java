@@ -15,12 +15,17 @@
 
 package io.confluent.kafkarest.v2;
 
+import io.confluent.kafka.schemaregistry.protobuf.ProtobufSchema;
 import io.confluent.kafka.serializers.protobuf.KafkaProtobufDeserializer;
+import io.confluent.kafka.serializers.protobuf.KafkaProtobufDeserializerConfig;
 
-/** A {@link SchemaIdDeserializer} for {@link KafkaProtobufDeserializer}. */
-public final class SchemaIdProtobufDeserializer extends SchemaIdDeserializer {
+/** An {@link AbstractSchemaIdDeserializer} for {@link KafkaProtobufDeserializer}. */
+public final class SchemaIdProtobufDeserializer extends AbstractSchemaIdDeserializer {
 
   public SchemaIdProtobufDeserializer() {
-    super(new KafkaProtobufDeserializer<>());
+    super(
+        new KafkaProtobufDeserializer<>(),
+        ProtobufSchema.TYPE,
+        KafkaProtobufDeserializerConfig::new);
   }
 }

@@ -21,6 +21,7 @@ import io.confluent.kafkarest.ConsumerRecordAndSize;
 import io.confluent.kafkarest.KafkaRestConfig;
 import io.confluent.kafkarest.converters.SchemaConverter;
 import io.confluent.kafkarest.entities.ConsumerInstanceConfig;
+import java.util.UUID;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 
@@ -57,19 +58,29 @@ public final class SchemaKafkaConsumerState
             record.partition(),
             record.offset(),
             schemaIdOf(record.key()),
-            schemaIdOf(record.value())),
+            schemaIdOf(record.value()),
+            schemaGuidOf(record.key()),
+            schemaGuidOf(record.value())),
         keyNode.getSize() + valueNode.getSize());
   }
 
   private static Object withoutSchemaId(Object data) {
-    return data instanceof SchemaIdDeserializer.ValueWithSchemaId
-        ? ((SchemaIdDeserializer.ValueWithSchemaId) data).getValue()
+    return data instanceof AbstractSchemaIdDeserializer.ValueWithSchemaId
+        ? ((AbstractSchemaIdDeserializer.ValueWithSchemaId) data).getValue()
         : data;
   }
 
   private static Integer schemaIdOf(Object data) {
-    return data instanceof SchemaIdDeserializer.ValueWithSchemaId
-        ? ((SchemaIdDeserializer.ValueWithSchemaId) data).getSchemaId()
+    return data instanceof AbstractSchemaIdDeserializer.ValueWithSchemaId
+        ? ((AbstractSchemaIdDeserializer.ValueWithSchemaId) data).getSchemaId()
         : null;
+  }
+
+  private static String schemaGuidOf(Object data) {
+    if (!(data instanceof AbstractSchemaIdDeserializer.ValueWithSchemaId)) {
+      return null;
+    }
+    UUID guid = ((AbstractSchemaIdDeserializer.ValueWithSchemaId) data).getSchemaGuid();
+    return guid != null ? guid.toString() : null;
   }
 }

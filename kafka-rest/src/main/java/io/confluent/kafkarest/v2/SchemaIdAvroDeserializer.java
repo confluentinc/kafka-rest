@@ -15,12 +15,14 @@
 
 package io.confluent.kafkarest.v2;
 
+import io.confluent.kafka.schemaregistry.avro.AvroSchema;
 import io.confluent.kafka.serializers.KafkaAvroDeserializer;
+import io.confluent.kafka.serializers.KafkaAvroDeserializerConfig;
 
-/** A {@link SchemaIdDeserializer} for {@link KafkaAvroDeserializer}. */
-public final class SchemaIdAvroDeserializer extends SchemaIdDeserializer {
+/** An {@link AbstractSchemaIdDeserializer} for {@link KafkaAvroDeserializer}. */
+public final class SchemaIdAvroDeserializer extends AbstractSchemaIdDeserializer {
 
   public SchemaIdAvroDeserializer() {
-    super(new KafkaAvroDeserializer());
+    super(new KafkaAvroDeserializer(), AvroSchema.TYPE, KafkaAvroDeserializerConfig::new);
   }
 }

@@ -15,12 +15,17 @@
 
 package io.confluent.kafkarest.v2;
 
+import io.confluent.kafka.schemaregistry.json.JsonSchema;
 import io.confluent.kafka.serializers.json.KafkaJsonSchemaDeserializer;
+import io.confluent.kafka.serializers.json.KafkaJsonSchemaDeserializerConfig;
 
-/** A {@link SchemaIdDeserializer} for {@link KafkaJsonSchemaDeserializer}. */
-public final class SchemaIdJsonSchemaDeserializer extends SchemaIdDeserializer {
+/** An {@link AbstractSchemaIdDeserializer} for {@link KafkaJsonSchemaDeserializer}. */
+public final class SchemaIdJsonSchemaDeserializer extends AbstractSchemaIdDeserializer {
 
   public SchemaIdJsonSchemaDeserializer() {
-    super(new KafkaJsonSchemaDeserializer<>());
+    super(
+        new KafkaJsonSchemaDeserializer<>(),
+        JsonSchema.TYPE,
+        KafkaJsonSchemaDeserializerConfig::new);
   }
 }

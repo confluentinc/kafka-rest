@@ -41,10 +41,24 @@ public abstract class ConsumerRecord<K, V> {
   @Nullable
   public abstract Integer getValueSchemaId();
 
+  @Nullable
+  public abstract String getKeySchemaGuid();
+
+  @Nullable
+  public abstract String getValueSchemaGuid();
+
   public static <K, V> ConsumerRecord<K, V> create(
       String topic, @Nullable K key, @Nullable V value, int partition, long offset) {
     return create(
-        topic, key, value, partition, offset, /* keySchemaId= */ null, /* valueSchemaId= */ null);
+        topic,
+        key,
+        value,
+        partition,
+        offset,
+        /* keySchemaId= */ null,
+        /* valueSchemaId= */ null,
+        /* keySchemaGuid= */ null,
+        /* valueSchemaGuid= */ null);
   }
 
   public static <K, V> ConsumerRecord<K, V> create(
@@ -54,8 +68,18 @@ public abstract class ConsumerRecord<K, V> {
       int partition,
       long offset,
       @Nullable Integer keySchemaId,
-      @Nullable Integer valueSchemaId) {
+      @Nullable Integer valueSchemaId,
+      @Nullable String keySchemaGuid,
+      @Nullable String valueSchemaGuid) {
     return new AutoValue_ConsumerRecord<>(
-        topic, key, value, partition, offset, keySchemaId, valueSchemaId);
+        topic,
+        key,
+        value,
+        partition,
+        offset,
+        keySchemaId,
+        valueSchemaId,
+        keySchemaGuid,
+        valueSchemaGuid);
   }
 }

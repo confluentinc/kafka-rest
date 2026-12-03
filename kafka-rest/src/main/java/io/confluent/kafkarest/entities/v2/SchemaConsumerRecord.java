@@ -41,6 +41,10 @@ public final class SchemaConsumerRecord {
 
   @Nullable private final Integer valueSchemaId;
 
+  @Nullable private final String keySchemaGuid;
+
+  @Nullable private final String valueSchemaGuid;
+
   @JsonCreator
   private SchemaConsumerRecord(
       @JsonProperty("topic") @Nullable String topic,
@@ -49,7 +53,9 @@ public final class SchemaConsumerRecord {
       @JsonProperty("partition") @Nullable Integer partition,
       @JsonProperty("offset") @Nullable Long offset,
       @JsonProperty("key_schema_id") @Nullable Integer keySchemaId,
-      @JsonProperty("value_schema_id") @Nullable Integer valueSchemaId) {
+      @JsonProperty("value_schema_id") @Nullable Integer valueSchemaId,
+      @JsonProperty("key_schema_guid") @Nullable String keySchemaGuid,
+      @JsonProperty("value_schema_guid") @Nullable String valueSchemaGuid) {
     this.topic = topic;
     this.key = key;
     this.value = value;
@@ -57,6 +63,8 @@ public final class SchemaConsumerRecord {
     this.offset = offset;
     this.keySchemaId = keySchemaId;
     this.valueSchemaId = valueSchemaId;
+    this.keySchemaGuid = keySchemaGuid;
+    this.valueSchemaGuid = valueSchemaGuid;
   }
 
   @JsonProperty
@@ -101,6 +109,18 @@ public final class SchemaConsumerRecord {
     return valueSchemaId;
   }
 
+  @JsonProperty("key_schema_guid")
+  @Nullable
+  public String getKeySchemaGuid() {
+    return keySchemaGuid;
+  }
+
+  @JsonProperty("value_schema_guid")
+  @Nullable
+  public String getValueSchemaGuid() {
+    return valueSchemaGuid;
+  }
+
   public static SchemaConsumerRecord fromConsumerRecord(ConsumerRecord<JsonNode, JsonNode> record) {
     if (record.getPartition() < 0) {
       throw new IllegalArgumentException();
@@ -115,7 +135,9 @@ public final class SchemaConsumerRecord {
         record.getPartition(),
         record.getOffset(),
         record.getKeySchemaId(),
-        record.getValueSchemaId());
+        record.getValueSchemaId(),
+        record.getKeySchemaGuid(),
+        record.getValueSchemaGuid());
   }
 
   public ConsumerRecord<JsonNode, JsonNode> toConsumerRecord() {
@@ -128,7 +150,16 @@ public final class SchemaConsumerRecord {
     if (offset == null || offset < 0) {
       throw new IllegalStateException();
     }
-    return ConsumerRecord.create(topic, key, value, partition, offset, keySchemaId, valueSchemaId);
+    return ConsumerRecord.create(
+        topic,
+        key,
+        value,
+        partition,
+        offset,
+        keySchemaId,
+        valueSchemaId,
+        keySchemaGuid,
+        valueSchemaGuid);
   }
 
   @Override
@@ -145,13 +176,28 @@ public final class SchemaConsumerRecord {
         && Objects.equals(value, that.value)
         && Objects.equals(partition, that.partition)
         && Objects.equals(offset, that.offset)
-        && Objects.equals(keySchemaId, that.keySchemaId)
-        && Objects.equals(valueSchemaId, that.valueSchemaId);
+        && schemasEqual(that);
+  }
+
+  private boolean schemasEqual(SchemaConsumerRecord that) {
+    return Objects.equals(keySchemaId, that.keySchemaId)
+        && Objects.equals(valueSchemaId, that.valueSchemaId)
+        && Objects.equals(keySchemaGuid, that.keySchemaGuid)
+        && Objects.equals(valueSchemaGuid, that.valueSchemaGuid);
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(topic, key, value, partition, offset, keySchemaId, valueSchemaId);
+    return Objects.hash(
+        topic,
+        key,
+        value,
+        partition,
+        offset,
+        keySchemaId,
+        valueSchemaId,
+        keySchemaGuid,
+        valueSchemaGuid);
   }
 
   @Override
@@ -164,6 +210,8 @@ public final class SchemaConsumerRecord {
         .add("offset=" + offset)
         .add("keySchemaId=" + keySchemaId)
         .add("valueSchemaId=" + valueSchemaId)
+        .add("keySchemaGuid=" + keySchemaGuid)
+        .add("valueSchemaGuid=" + valueSchemaGuid)
         .toString();
   }
 }
