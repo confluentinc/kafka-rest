@@ -160,6 +160,10 @@ public abstract class SchemaProduceConsumeTest extends ClusterTestHarness {
         readRecordsResponse.readEntity(new GenericType<List<SchemaConsumerRecord>>() {});
 
     assertMapEquals(producedToMap(getProduceRecords()), consumedToMap(readRecords));
+    for (SchemaConsumerRecord record : readRecords) {
+      assertEquals(produceResponse.getKeySchemaId(), record.getKeySchemaId());
+      assertEquals(produceResponse.getValueSchemaId(), record.getValueSchemaId());
+    }
   }
 
   private static Map<JsonNode, JsonNode> producedToMap(List<SchemaTopicProduceRecord> records) {

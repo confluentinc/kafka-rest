@@ -192,10 +192,9 @@ public class KafkaConsumerManagerTest {
     Properties props = consumerConfig.getValue();
     assertEquals("", props.get("json.type.allowed.packages"));
     assertEquals(
-        "io.confluent.kafka.serializers.json.KafkaJsonSchemaDeserializer",
-        props.get("key.deserializer"));
+        "io.confluent.kafkarest.v2.SchemaIdJsonSchemaDeserializer", props.get("key.deserializer"));
     assertEquals(
-        "io.confluent.kafka.serializers.json.KafkaJsonSchemaDeserializer",
+        "io.confluent.kafkarest.v2.SchemaIdJsonSchemaDeserializer",
         props.get("value.deserializer"));
 
     EasyMock.verify(consumerFactory);
