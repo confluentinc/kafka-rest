@@ -41,7 +41,8 @@ public final class CreateConsumerInstanceRequest {
           /* autoOffsetReset= */ null,
           /* autoCommitEnable= */ null,
           /* responseMinBytes= */ null,
-          /* requestWaitMs= */ null);
+          /* requestWaitMs= */ null,
+          /* keyFormat= */ null);
 
   @Nullable private final String id;
 
@@ -57,6 +58,8 @@ public final class CreateConsumerInstanceRequest {
 
   @Nullable private final Integer requestWaitMs;
 
+  @Nullable private final String keyFormat;
+
   @JsonCreator
   public CreateConsumerInstanceRequest(
       @JsonProperty("id") @Nullable String id,
@@ -67,7 +70,8 @@ public final class CreateConsumerInstanceRequest {
       @JsonProperty("fetch.min.bytes") @JsonAlias("responseMinBytes") @Nullable
           Integer responseMinBytes,
       @JsonProperty("consumer.request.timeout.ms") @JsonAlias("requestWaitMs") @Nullable
-          Integer requestWaitMs) {
+          Integer requestWaitMs,
+      @JsonProperty("key.format") @Nullable String keyFormat) {
     this.id = id;
     this.name = name;
     this.format = computeFormat(format);
@@ -75,6 +79,7 @@ public final class CreateConsumerInstanceRequest {
     this.autoCommitEnable = autoCommitEnable;
     this.responseMinBytes = computeResponseMinBytes(responseMinBytes);
     this.requestWaitMs = requestWaitMs;
+    this.keyFormat = computeKeyFormat(keyFormat, this.format);
   }
 
   private static EmbeddedFormat computeFormat(@Nullable String format) {
@@ -89,6 +94,23 @@ public final class CreateConsumerInstanceRequest {
     }
     throw new RestConstraintViolationException(
         "Invalid format type.", RestConstraintViolationException.DEFAULT_ERROR_CODE);
+  }
+
+  @Nullable
+  private static String computeKeyFormat(@Nullable String keyFormat, EmbeddedFormat format) {
+    if (keyFormat == null) {
+      return null;
+    }
+    if (!ConsumerInstanceConfig.KEY_FORMAT_STRING.equalsIgnoreCase(keyFormat)) {
+      throw new RestConstraintViolationException(
+          "Invalid key format type.", RestConstraintViolationException.DEFAULT_ERROR_CODE);
+    }
+    if (!format.requiresSchema()) {
+      throw new RestConstraintViolationException(
+          "key.format is only supported with the avro, jsonschema, and protobuf formats.",
+          RestConstraintViolationException.DEFAULT_ERROR_CODE);
+    }
+    return ConsumerInstanceConfig.KEY_FORMAT_STRING;
   }
 
   @Nullable
@@ -146,9 +168,22 @@ public final class CreateConsumerInstanceRequest {
     return requestWaitMs;
   }
 
+  @JsonProperty("key.format")
+  @Nullable
+  public String getKeyFormat() {
+    return keyFormat;
+  }
+
   public ConsumerInstanceConfig toConsumerInstanceConfig() {
     return ConsumerInstanceConfig.create(
-        id, name, format, autoOffsetReset, autoCommitEnable, responseMinBytes, requestWaitMs);
+        id,
+        name,
+        format,
+        autoOffsetReset,
+        autoCommitEnable,
+        responseMinBytes,
+        requestWaitMs,
+        keyFormat);
   }
 
   @Override
@@ -165,14 +200,26 @@ public final class CreateConsumerInstanceRequest {
         && format == that.format
         && Objects.equals(autoOffsetReset, that.autoOffsetReset)
         && Objects.equals(autoCommitEnable, that.autoCommitEnable)
-        && Objects.equals(responseMinBytes, that.responseMinBytes)
-        && Objects.equals(requestWaitMs, that.requestWaitMs);
+        && settingsEqual(that);
+  }
+
+  private boolean settingsEqual(CreateConsumerInstanceRequest that) {
+    return Objects.equals(responseMinBytes, that.responseMinBytes)
+        && Objects.equals(requestWaitMs, that.requestWaitMs)
+        && Objects.equals(keyFormat, that.keyFormat);
   }
 
   @Override
   public int hashCode() {
     return Objects.hash(
-        id, name, format, autoOffsetReset, autoCommitEnable, responseMinBytes, requestWaitMs);
+        id,
+        name,
+        format,
+        autoOffsetReset,
+        autoCommitEnable,
+        responseMinBytes,
+        requestWaitMs,
+        keyFormat);
   }
 
   @Override
@@ -185,6 +232,7 @@ public final class CreateConsumerInstanceRequest {
         .add("autoCommitEnable='" + autoCommitEnable + "'")
         .add("responseMinBytes=" + responseMinBytes)
         .add("requestWaitMs=" + requestWaitMs)
+        .add("keyFormat='" + keyFormat + "'")
         .toString();
   }
 }

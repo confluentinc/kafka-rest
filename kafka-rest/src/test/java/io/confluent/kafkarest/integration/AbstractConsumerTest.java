@@ -78,7 +78,8 @@ public class AbstractConsumerTest extends ClusterTestHarness {
               /* autoOffsetReset= */ autoOffsetReset,
               /* autoCommitEnable */ null,
               /* responseMinBytes= */ null,
-              /* requestWaitMs= */ null);
+              /* requestWaitMs= */ null,
+              /* keyFormat= */ null);
     }
     return request("/consumers/" + groupName).post(Entity.entity(config, Versions.KAFKA_V2_JSON));
   }

@@ -289,6 +289,9 @@ public class KafkaConsumerManager {
         props.put(
             "value.deserializer", "org.apache.kafka.common.serialization.ByteArrayDeserializer");
     }
+    if (ConsumerInstanceConfig.KEY_FORMAT_STRING.equals(instanceConfig.getKeyFormat())) {
+      props.put("key.deserializer", "org.apache.kafka.common.serialization.StringDeserializer");
+    }
 
     return props;
   }
