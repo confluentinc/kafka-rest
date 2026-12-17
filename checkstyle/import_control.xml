@@ -78,6 +78,7 @@
   <allow class="io\.confluent\.kafka\.serializers\..*Deserializer" regex="true" />
   <allow class="io\.confluent\.kafka\.serializers\..*Serializer" regex="true" />
   <allow class="io\.confluent\.kafka\.serializers.subject\..*Strategy" regex="true" />
+  <allow class="io.confluent.kafka.serializers.schema.id.SchemaId" />
 
   <!-- common external library dependencies -->
   <allow pkg="com.fasterxml.jackson" />
