@@ -18,7 +18,10 @@ package io.confluent.kafkarest.exceptions;
 import io.confluent.rest.RestConfig;
 import io.confluent.rest.entities.ErrorMessage;
 import io.confluent.rest.exceptions.KafkaExceptionMapper;
+import io.confluent.rest.exceptions.RestException;
 import jakarta.ws.rs.core.Response;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
 import org.apache.kafka.common.errors.SerializationException;
 
 public final class KafkaRestExceptionMapper extends KafkaExceptionMapper {
@@ -29,17 +32,23 @@ public final class KafkaRestExceptionMapper extends KafkaExceptionMapper {
 
   @Override
   public Response toResponse(Throwable exception) {
-    if (exception instanceof SerializationException) {
-      // CPKAFKA-3412: FIXME We should return more specific error codes (unavailable,
-      // registration failed, authorization etc).
-      return getResponse(exception, Response.Status.REQUEST_TIMEOUT, 40801);
+    // Async produce and consume paths hand us the error wrapped, as KafkaExceptionMapper expects.
+    Throwable cause = exception;
+    if ((cause instanceof CompletionException || cause instanceof ExecutionException)
+        && cause.getCause() != null) {
+      cause = cause.getCause();
+    }
+    if (cause instanceof SerializationException) {
+      // Used to be a 408 for every cause (CPKAFKA-3412, KNET-12177). See SerializationErrors for
+      // what each cause maps to.
+      return getResponse(SerializationErrors.toRestException(cause));
     } else {
       return super.toResponse(exception);
     }
   }
 
-  private Response getResponse(Throwable exception, Response.Status status, int errorCode) {
-    ErrorMessage errorMessage = new ErrorMessage(errorCode, exception.getMessage());
-    return Response.status(status).entity(errorMessage).build();
+  private static Response getResponse(RestException exception) {
+    ErrorMessage errorMessage = new ErrorMessage(exception.getErrorCode(), exception.getMessage());
+    return Response.status(exception.getStatus()).entity(errorMessage).build();
   }
 }
