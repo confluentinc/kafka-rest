@@ -42,10 +42,12 @@ import io.confluent.kafka.serializers.subject.strategy.SubjectNameStrategy;
 import io.confluent.kafkarest.entities.EmbeddedFormat;
 import io.confluent.kafkarest.entities.RegisteredSchema;
 import io.confluent.kafkarest.exceptions.BadRequestException;
+import io.confluent.kafkarest.exceptions.SerializationErrors;
 import io.confluent.rest.exceptions.RestConstraintViolationException;
 import io.confluent.rest.exceptions.RestException;
 import jakarta.ws.rs.core.Response.Status;
 import java.io.IOException;
+import java.net.ConnectException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Map;
@@ -412,7 +414,7 @@ public class SchemaManagerImplTest {
                     /* rawSchema= */ Optional.empty(),
                     /* isKey= */ true));
     assertEquals(
-        "Error serializing message. Error when fetching schema by id. schemaId = 1000\nSubject "
+        "Error serializing message. Error when fetching schema by id. schemaId = 1000: Subject "
             + "Not Found; error code: 40401",
         rcve.getMessage());
     assertEquals(42207, rcve.getErrorCode());
@@ -439,7 +441,7 @@ public class SchemaManagerImplTest {
     assertEquals(
         "Error serializing message. Error when fetching schema version. "
             + "subject = topic-1-key, "
-            + "schema = \"int\"\nSubject Not Found; error code: 40401",
+            + "schema = \"int\": Subject Not Found; error code: 40401",
         rcve.getMessage());
     assertEquals(42207, rcve.getErrorCode());
   }
@@ -525,7 +527,7 @@ public class SchemaManagerImplTest {
     assertEquals(
         "Error serializing message. Error when fetching latest schema version. "
             + "subject = "
-            + "topic-1-key\nSubject Not Found; error code: 40401",
+            + "topic-1-key: Subject Not Found; error code: 40401",
         rcve.getMessage());
     assertEquals(42207, rcve.getErrorCode());
   }
@@ -854,10 +856,65 @@ public class SchemaManagerImplTest {
             + "format = EasyMock for class "
             + "io.confluent.kafkarest.entities.EmbeddedFormat, "
             + "subject = subject1, "
-            + "schema = null\n"
+            + "schema = null: "
             + "Can't register Schema",
         rcve.getMessage());
     assertEquals(42207, rcve.getErrorCode());
+  }
+
+  @Test
+  public void getSchema_schemaRegistryUnreachable_returnsRetriableServerError() throws Exception {
+    SchemaRegistryClient schemaRegistryClientMock = mock(SchemaRegistryClient.class);
+    expect(schemaRegistryClientMock.getSchemaById(1000))
+        .andThrow(new ConnectException("Connection refused"));
+    replay(schemaRegistryClientMock);
+
+    SchemaManager mySchemaManager =
+        new SchemaManagerImpl(schemaRegistryClientMock, new TopicNameStrategy());
+
+    RestException e =
+        assertThrows(
+            RestException.class,
+            () ->
+                mySchemaManager.getSchema(
+                    TOPIC_NAME,
+                    /* format= */ Optional.empty(),
+                    /* subject= */ Optional.empty(),
+                    /* subjectNameStrategy= */ Optional.empty(),
+                    /* schemaId= */ Optional.of(1000),
+                    /* schemaVersion= */ Optional.empty(),
+                    /* rawSchema= */ Optional.empty(),
+                    /* isKey= */ true));
+    assertEquals(Status.INTERNAL_SERVER_ERROR.getStatusCode(), e.getStatus());
+    assertEquals(50003, e.getErrorCode());
+    assertEquals(SerializationErrors.SCHEMA_REGISTRY_UNAVAILABLE_MESSAGE, e.getMessage());
+  }
+
+  @Test
+  public void getSchema_schemaRegistryUnauthenticated_returnsUnauthorized() throws Exception {
+    SchemaRegistryClient schemaRegistryClientMock = mock(SchemaRegistryClient.class);
+    expect(schemaRegistryClientMock.getSchemaById(1000))
+        .andThrow(new RestClientException("Unauthorized", 401, 40101));
+    replay(schemaRegistryClientMock);
+
+    SchemaManager mySchemaManager =
+        new SchemaManagerImpl(schemaRegistryClientMock, new TopicNameStrategy());
+
+    RestException e =
+        assertThrows(
+            RestException.class,
+            () ->
+                mySchemaManager.getSchema(
+                    TOPIC_NAME,
+                    /* format= */ Optional.empty(),
+                    /* subject= */ Optional.empty(),
+                    /* subjectNameStrategy= */ Optional.empty(),
+                    /* schemaId= */ Optional.of(1000),
+                    /* schemaVersion= */ Optional.empty(),
+                    /* rawSchema= */ Optional.empty(),
+                    /* isKey= */ true));
+    assertEquals(Status.UNAUTHORIZED.getStatusCode(), e.getStatus());
+    assertEquals(40101, e.getErrorCode());
   }
 
   @Test
