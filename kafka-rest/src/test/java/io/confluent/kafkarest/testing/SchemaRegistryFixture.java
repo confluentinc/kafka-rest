@@ -35,11 +35,11 @@ import io.confluent.kafka.schemaregistry.rest.SchemaRegistryRestApplication;
 import io.confluent.kafka.serializers.KafkaAvroDeserializer;
 import io.confluent.kafka.serializers.json.KafkaJsonSchemaDeserializer;
 import io.confluent.kafka.serializers.protobuf.KafkaProtobufDeserializer;
+import jakarta.annotation.Nullable;
 import java.net.URI;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Properties;
-import javax.annotation.Nullable;
 import org.eclipse.jetty.server.Server;
 import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
@@ -175,15 +175,15 @@ public final class SchemaRegistryFixture implements BeforeEachCallback, AfterEac
   }
 
   public KafkaAvroDeserializer createAvroDeserializer() {
-    return new KafkaAvroDeserializer(client);
+    return new KafkaAvroDeserializer(client, getClientConfigs());
   }
 
   public KafkaJsonSchemaDeserializer<Object> createJsonSchemaDeserializer() {
-    return new KafkaJsonSchemaDeserializer<>(client);
+    return new KafkaJsonSchemaDeserializer<>(client, getClientConfigs());
   }
 
   public KafkaProtobufDeserializer<Message> createProtobufDeserializer() {
-    return new KafkaProtobufDeserializer<>(client);
+    return new KafkaProtobufDeserializer<>(client, getClientConfigs());
   }
 
   public static Builder builder() {
