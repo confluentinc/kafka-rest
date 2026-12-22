@@ -113,6 +113,18 @@ public final class SerializationErrors {
   }
 
   /**
+   * Like {@link #toRestException}, for v3 produce, whose per-record {@code error_code} is the HTTP
+   * status for a request problem: those stay the {@link Errors#messageSerializationException} that
+   * v3 has always answered with, and only Schema Registry failures change.
+   */
+  public static RuntimeException toProduceException(Throwable error) {
+    String message = describe(error);
+    return schemaRegistryFailure(error, message)
+        .<RuntimeException>map(e -> e)
+        .orElseGet(() -> Errors.messageSerializationException(message));
+  }
+
+  /**
    * Joins the messages of {@code error} and its causes into one line, skipping a message that only
    * repeats the one before it. The Schema Registry serializers put the useful part in the cause
    * ("Error serializing Avro message" says nothing about which rule failed or what Schema Registry
