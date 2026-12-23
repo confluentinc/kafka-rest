@@ -37,18 +37,34 @@ public final class SchemaConsumerRecord {
 
   @PositiveOrZero @Nullable private final Long offset;
 
+  @Nullable private final Integer keySchemaId;
+
+  @Nullable private final Integer valueSchemaId;
+
+  @Nullable private final String keySchemaGuid;
+
+  @Nullable private final String valueSchemaGuid;
+
   @JsonCreator
   private SchemaConsumerRecord(
       @JsonProperty("topic") @Nullable String topic,
       @JsonProperty("key") @Nullable JsonNode key,
       @JsonProperty("value") @Nullable JsonNode value,
       @JsonProperty("partition") @Nullable Integer partition,
-      @JsonProperty("offset") @Nullable Long offset) {
+      @JsonProperty("offset") @Nullable Long offset,
+      @JsonProperty("key_schema_id") @Nullable Integer keySchemaId,
+      @JsonProperty("value_schema_id") @Nullable Integer valueSchemaId,
+      @JsonProperty("key_schema_guid") @Nullable String keySchemaGuid,
+      @JsonProperty("value_schema_guid") @Nullable String valueSchemaGuid) {
     this.topic = topic;
     this.key = key;
     this.value = value;
     this.partition = partition;
     this.offset = offset;
+    this.keySchemaId = keySchemaId;
+    this.valueSchemaId = valueSchemaId;
+    this.keySchemaGuid = keySchemaGuid;
+    this.valueSchemaGuid = valueSchemaGuid;
   }
 
   @JsonProperty
@@ -81,6 +97,30 @@ public final class SchemaConsumerRecord {
     return offset;
   }
 
+  @JsonProperty("key_schema_id")
+  @Nullable
+  public Integer getKeySchemaId() {
+    return keySchemaId;
+  }
+
+  @JsonProperty("value_schema_id")
+  @Nullable
+  public Integer getValueSchemaId() {
+    return valueSchemaId;
+  }
+
+  @JsonProperty("key_schema_guid")
+  @Nullable
+  public String getKeySchemaGuid() {
+    return keySchemaGuid;
+  }
+
+  @JsonProperty("value_schema_guid")
+  @Nullable
+  public String getValueSchemaGuid() {
+    return valueSchemaGuid;
+  }
+
   public static SchemaConsumerRecord fromConsumerRecord(ConsumerRecord<JsonNode, JsonNode> record) {
     if (record.getPartition() < 0) {
       throw new IllegalArgumentException();
@@ -93,7 +133,11 @@ public final class SchemaConsumerRecord {
         record.getKey(),
         record.getValue(),
         record.getPartition(),
-        record.getOffset());
+        record.getOffset(),
+        record.getKeySchemaId(),
+        record.getValueSchemaId(),
+        record.getKeySchemaGuid(),
+        record.getValueSchemaGuid());
   }
 
   public ConsumerRecord<JsonNode, JsonNode> toConsumerRecord() {
@@ -106,7 +150,16 @@ public final class SchemaConsumerRecord {
     if (offset == null || offset < 0) {
       throw new IllegalStateException();
     }
-    return ConsumerRecord.create(topic, key, value, partition, offset);
+    return ConsumerRecord.create(
+        topic,
+        key,
+        value,
+        partition,
+        offset,
+        keySchemaId,
+        valueSchemaId,
+        keySchemaGuid,
+        valueSchemaGuid);
   }
 
   @Override
@@ -122,12 +175,29 @@ public final class SchemaConsumerRecord {
         && Objects.equals(key, that.key)
         && Objects.equals(value, that.value)
         && Objects.equals(partition, that.partition)
-        && Objects.equals(offset, that.offset);
+        && Objects.equals(offset, that.offset)
+        && schemasEqual(that);
+  }
+
+  private boolean schemasEqual(SchemaConsumerRecord that) {
+    return Objects.equals(keySchemaId, that.keySchemaId)
+        && Objects.equals(valueSchemaId, that.valueSchemaId)
+        && Objects.equals(keySchemaGuid, that.keySchemaGuid)
+        && Objects.equals(valueSchemaGuid, that.valueSchemaGuid);
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(topic, key, value, partition, offset);
+    return Objects.hash(
+        topic,
+        key,
+        value,
+        partition,
+        offset,
+        keySchemaId,
+        valueSchemaId,
+        keySchemaGuid,
+        valueSchemaGuid);
   }
 
   @Override
@@ -138,6 +208,10 @@ public final class SchemaConsumerRecord {
         .add("value=" + value)
         .add("partition=" + partition)
         .add("offset=" + offset)
+        .add("keySchemaId=" + keySchemaId)
+        .add("valueSchemaId=" + valueSchemaId)
+        .add("keySchemaGuid=" + keySchemaGuid)
+        .add("valueSchemaGuid=" + valueSchemaGuid)
         .toString();
   }
 }
