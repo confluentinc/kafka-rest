@@ -34,6 +34,7 @@ import io.confluent.kafkarest.entities.v3.ProduceRequest.ProduceRequestHeader;
 import io.confluent.kafkarest.entities.v3.ProduceResponse;
 import io.confluent.kafkarest.entities.v3.ProduceResponse.ProduceResponseData;
 import io.confluent.kafkarest.exceptions.BadRequestException;
+import io.confluent.kafkarest.exceptions.SerializationErrors;
 import io.confluent.kafkarest.exceptions.StacklessCompletionException;
 import io.confluent.kafkarest.extension.ResourceAccesslistFeature.ResourceName;
 import io.confluent.kafkarest.ratelimit.DoNotRateLimit;
@@ -265,7 +266,7 @@ public final class ProduceAction {
                   data.getRawSchema(),
                   isKey));
     } catch (SerializationException se) {
-      throw Errors.messageSerializationException(se.getMessage());
+      throw SerializationErrors.toProduceException(se);
     } catch (IllegalArgumentException iae) {
       throw new BadRequestException(iae.getMessage(), iae);
     }
