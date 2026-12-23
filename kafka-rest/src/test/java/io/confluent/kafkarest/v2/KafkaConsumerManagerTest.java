@@ -216,6 +216,34 @@ public class KafkaConsumerManagerTest {
     EasyMock.verify(consumerFactory);
   }
 
+  @Test
+  public void createConsumer_keyFormatString_decodesKeysAsStrings() {
+    final Capture<Properties> consumerConfig = Capture.newInstance();
+    EasyMock.expect(consumerFactory.createConsumer(EasyMock.capture(consumerConfig)))
+        .andReturn(consumer);
+    EasyMock.replay(consumerFactory);
+
+    consumerManager.createConsumer(
+        groupName,
+        ConsumerInstanceConfig.create(
+            /* id= */ null,
+            /* name= */ null,
+            EmbeddedFormat.PROTOBUF,
+            /* autoOffsetReset= */ null,
+            /* autoCommitEnable= */ null,
+            /* responseMinBytes= */ null,
+            /* requestWaitMs= */ null,
+            ConsumerInstanceConfig.KEY_FORMAT_STRING));
+
+    Properties props = consumerConfig.getValue();
+    assertEquals(
+        "org.apache.kafka.common.serialization.StringDeserializer", props.get("key.deserializer"));
+    assertEquals(
+        "io.confluent.kafka.serializers.protobuf.KafkaProtobufDeserializer",
+        props.get("value.deserializer"));
+    EasyMock.verify(consumerFactory);
+  }
+
   /** Response should return no sooner than KafkaRestConfig.CONSUMER_REQUEST_TIMEOUT_MS_CONFIG */
   @Test
   public void testConsumerRequestTimeoutms() throws Exception {
@@ -299,7 +327,8 @@ public class KafkaConsumerManagerTest {
         /* autoOffsetReset= */ null,
         /* autoCommitEnable= */ null,
         /* responseMinBytes= */ null,
-        requestWaitMs);
+        requestWaitMs,
+        /* keyFormat= */ null);
   }
 
   /**
@@ -471,7 +500,8 @@ public class KafkaConsumerManagerTest {
             /* autoOffsetReset= */ null,
             /* autoCommitEnable= */ null,
             /* responseMinBytes= */ sampleRecordSize * 2,
-            /* requestWaitMs= */ null);
+            /* requestWaitMs= */ null,
+            /* keyFormat= */ null);
     String cid = consumerManager.createConsumer(groupName, config);
     consumerManager.subscribe(
         groupName, cid, new ConsumerSubscriptionRecord(Collections.singletonList(topicName), null));
