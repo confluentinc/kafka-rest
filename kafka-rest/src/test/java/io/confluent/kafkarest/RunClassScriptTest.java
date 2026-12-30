@@ -66,6 +66,7 @@ public class RunClassScriptTest {
   public void defaultJvmOptions_exitOnOutOfMemoryPrecedesMainClass() throws Exception {
     List<String> args = runScript(null);
 
+    assertTrue(args.contains(EXIT_ON_OOM), "default JVM options must exit on OOM: " + args);
     assertTrue(
         args.indexOf(EXIT_ON_OOM) < args.indexOf("com.example.Main"),
         "JVM flags placed after the main class would be passed to the application: " + args);
