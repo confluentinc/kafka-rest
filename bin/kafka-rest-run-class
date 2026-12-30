@@ -84,9 +84,9 @@ fi
 if [ -z "$KAFKAREST_JVM_PERFORMANCE_OPTS" ]; then
   if [ "$JAVA_VM_OPENJ9" = "true" ]; then
     # OpenJ9 ignores the HotSpot GC flags and runs its default gencon policy.
-    KAFKAREST_JVM_PERFORMANCE_OPTS="-server -Djava.awt.headless=true"
+    KAFKAREST_JVM_PERFORMANCE_OPTS="-server -XX:+ExitOnOutOfMemoryError -Djava.awt.headless=true"
   else
-    KAFKAREST_JVM_PERFORMANCE_OPTS="-server -XX:+UseG1GC -XX:MaxGCPauseMillis=20 -XX:InitiatingHeapOccupancyPercent=35 -XX:+ExplicitGCInvokesConcurrent -Djava.awt.headless=true"
+    KAFKAREST_JVM_PERFORMANCE_OPTS="-server -XX:+ExitOnOutOfMemoryError -XX:+UseG1GC -XX:MaxGCPauseMillis=20 -XX:InitiatingHeapOccupancyPercent=35 -XX:+ExplicitGCInvokesConcurrent -Djava.awt.headless=true"
   fi
 fi
 
