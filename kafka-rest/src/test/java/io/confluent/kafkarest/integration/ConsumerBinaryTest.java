@@ -175,7 +175,8 @@ public class ConsumerBinaryTest extends AbstractConsumerTest {
             /* autoOffsetReset= */ "bad-config",
             /* autoCommitEnable */ null,
             /* responseMinBytes= */ null,
-            /* requestWaitMs= */ null);
+            /* requestWaitMs= */ null,
+            /* keyFormat= */ null);
     Response response =
         request("/consumers/" + groupName).post(Entity.entity(config, Versions.KAFKA_V2_JSON));
     assertErrorResponse(

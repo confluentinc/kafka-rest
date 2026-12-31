@@ -86,7 +86,8 @@ public class ConsumerPerformance extends AbstractPerformanceTest {
             /* autoOffsetReset= */ "earliest",
             /* autoCommitEnable= */ null,
             /* responseMinBytes= */ null,
-            /* requestWaitMs= */ null);
+            /* requestWaitMs= */ null,
+            /* keyFormat= */ null);
     byte[] createPayload = serializer.writeValueAsBytes(consumerConfig);
     CreateConsumerInstanceResponse createResponse =
         (CreateConsumerInstanceResponse)
