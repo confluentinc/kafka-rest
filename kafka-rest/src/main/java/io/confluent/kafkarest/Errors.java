@@ -185,8 +185,10 @@ public class Errors {
 
   public static RestConstraintViolationException messageSerializationException(
       String cause, Exception e) {
+    // Not a newline: v3 streaming responses keep only the first line of a message, which would
+    // drop the Schema Registry error that says what was wrong.
     return new RestConstraintViolationException(
-        SERIALIZATION_EXCEPTION_MESSAGE + cause + "\n" + e.getMessage(),
+        SERIALIZATION_EXCEPTION_MESSAGE + cause + ": " + e.getMessage(),
         SERIALIZATION_EXCEPTION_ERROR_CODE);
   }
 

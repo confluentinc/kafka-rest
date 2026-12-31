@@ -39,6 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import com.fasterxml.jackson.databind.MappingIterator;
 import com.fasterxml.jackson.databind.node.TextNode;
 import com.google.common.util.concurrent.MoreExecutors;
+import io.confluent.kafka.schemaregistry.client.rest.exceptions.RestClientException;
 import io.confluent.kafkarest.Errors;
 import io.confluent.kafkarest.KafkaRestConfig;
 import io.confluent.kafkarest.controllers.ProduceController;
@@ -75,6 +76,7 @@ import javax.management.MBeanRegistrationException;
 import javax.management.MBeanServer;
 import javax.management.MalformedObjectNameException;
 import javax.management.ObjectName;
+import org.apache.kafka.common.errors.SerializationException;
 import org.apache.kafka.common.metrics.Metrics;
 import org.easymock.EasyMock;
 import org.easymock.IArgumentMatcher;
@@ -185,6 +187,113 @@ public class ProduceActionTest {
         fakeAsyncResponse, "clusterId", "topicName", new JsonStream<>(() -> requests));
 
     // check results
+    EasyMock.verify(requests);
+    EasyMock.verify(mockedChunkedOutput);
+    EasyMock.verify(httpServletRequest);
+  }
+
+  @Test
+  public void produceSchemaRegistryDeniesSchemaLookup_returnsAuthorizationError() throws Exception {
+    // A subject strategy that looks the subject up in Schema Registry (such as
+    // AssociatedNameStrategy) reports Schema Registry failures as a SerializationException.
+    // Like other Schema Registry failures in v3 (see SchemaManagerImpl), the per-record
+    // error_code is the REST error code.
+    produceWithSchemaLookupError(
+        new SerializationException(
+            "Error retrieving associations",
+            new RestClientException("User is denied operation Read on topicName", 403, 40301)),
+        ErrorResponse.create(
+            40301,
+            "Error retrieving associations: User is denied operation Read on topicName; error"
+                + " code: 40301"));
+  }
+
+  @Test
+  public void produceSchemaLookupFailsForRequest_keepsUnprocessableEntityAndCause()
+      throws Exception {
+    produceWithSchemaLookupError(
+        new SerializationException(
+            "Error serializing Avro message",
+            new SerializationException("No associated subject found for topic topicName")),
+        ErrorResponse.create(
+            422,
+            "Error: 42207 : Error serializing message. Error serializing Avro message: No associated"
+                + " subject found for topic topicName"));
+  }
+
+  private static void produceWithSchemaLookupError(
+      SerializationException schemaError, ErrorResponse expectedError) throws Exception {
+    Properties properties = new Properties();
+    properties.put(PRODUCE_MAX_REQUESTS_PER_SECOND, "100");
+    properties.put(PRODUCE_MAX_BYTES_PER_SECOND, Integer.toString(999999999));
+    properties.put(PRODUCE_RATE_LIMIT_ENABLED, "true");
+    properties.put(PRODUCE_RATE_LIMIT_CACHE_EXPIRY_MS, "3600000");
+
+    ChunkedOutputFactory chunkedOutputFactory = mock(ChunkedOutputFactory.class);
+    ChunkedOutput<ResultOrError> mockedChunkedOutput =
+        getChunkedOutput(chunkedOutputFactory, /* times= */ 1);
+
+    Provider<RequestRateLimiter> countLimitProvider = mock(Provider.class);
+    Provider<RequestRateLimiter> bytesLimitProvider = mock(Provider.class);
+    Provider<RequestRateLimiter> countLimiterGlobalProvider = mock(Provider.class);
+    Provider<RequestRateLimiter> bytesLimiterGlobalProvider = mock(Provider.class);
+    RequestRateLimiter rateLimiterForCount = mock(RequestRateLimiter.class);
+    RequestRateLimiter rateLimiterForBytes = mock(RequestRateLimiter.class);
+    RequestRateLimiter countLimiterGlobal = mock(RequestRateLimiter.class);
+    RequestRateLimiter bytesLimiterGlobal = mock(RequestRateLimiter.class);
+    HttpServletRequest httpServletRequest = mock(HttpServletRequest.class);
+
+    expect(countLimitProvider.get()).andReturn(rateLimiterForCount);
+    expect(bytesLimitProvider.get()).andReturn(rateLimiterForBytes);
+    expect(countLimiterGlobalProvider.get()).andReturn(countLimiterGlobal);
+    expect(bytesLimiterGlobalProvider.get()).andReturn(bytesLimiterGlobal);
+    rateLimiterForCount.rateLimit(anyInt());
+    rateLimiterForBytes.rateLimit(anyInt());
+    bytesLimiterGlobal.rateLimit(anyInt());
+    countLimiterGlobal.rateLimit(anyInt());
+    ProduceRecordErrorCounter produceRecordErrorCounter = new ProduceRecordErrorCounter();
+    produceRecordErrorCounter.incrementErrorCount(expectedError.getErrorCode());
+    httpServletRequest.setAttribute(
+        EasyMock.eq(REST_PRODUCE_RECORD_ERROR_CODE_COUNTS),
+        ProduceErrorCodeCounterMatcher.produceErrorCodeCounterIsMatched(produceRecordErrorCounter));
+    expectLastCall();
+
+    replay(
+        countLimitProvider,
+        bytesLimitProvider,
+        rateLimiterForCount,
+        rateLimiterForBytes,
+        countLimiterGlobal,
+        bytesLimiterGlobal,
+        countLimiterGlobalProvider,
+        bytesLimiterGlobalProvider,
+        httpServletRequest);
+
+    ProduceAction produceAction =
+        getProduceAction(
+            new ProduceRateLimiters(
+                countLimitProvider,
+                bytesLimitProvider,
+                countLimiterGlobalProvider,
+                bytesLimiterGlobalProvider,
+                /* rateLimitingEnabled= */ true,
+                Duration.ofMillis(3600000)),
+            chunkedOutputFactory,
+            /* times= */ 1,
+            /* producerId= */ 0,
+            /* errorSchemaRegistry= */ true,
+            httpServletRequest,
+            schemaError);
+    MappingIterator<ProduceRequest> requests = getProduceRequestsMappingIteratorWithSchemaNeeded();
+
+    expect(mockedChunkedOutput.isClosed()).andReturn(false);
+    mockedChunkedOutput.write(ResultOrError.error(expectedError));
+    mockedChunkedOutput.close();
+    replay(mockedChunkedOutput, chunkedOutputFactory);
+
+    produceAction.produce(
+        new FakeAsyncResponse(), "clusterId", "topicName", new JsonStream<>(() -> requests));
+
     EasyMock.verify(requests);
     EasyMock.verify(mockedChunkedOutput);
     EasyMock.verify(httpServletRequest);
@@ -1251,6 +1360,24 @@ public class ProduceActionTest {
       int producerId,
       boolean errorSchemaRegistry,
       HttpServletRequest httpServletRequest) {
+    return getProduceAction(
+        produceRateLimiters,
+        chunkedOutputFactory,
+        times,
+        producerId,
+        errorSchemaRegistry,
+        httpServletRequest,
+        Errors.invalidPayloadException("Schema Registry must be configured when using schemas."));
+  }
+
+  private static ProduceAction getProduceAction(
+      ProduceRateLimiters produceRateLimiters,
+      ChunkedOutputFactory chunkedOutputFactory,
+      int times,
+      int producerId,
+      boolean errorSchemaRegistry,
+      HttpServletRequest httpServletRequest,
+      RuntimeException schemaError) {
     Provider<SchemaManager> schemaManagerProvider = mock(Provider.class);
     SchemaManager schemaManagerMock = mock(SchemaManager.class);
     expect(schemaManagerProvider.get()).andReturn(schemaManagerMock);
@@ -1264,9 +1391,7 @@ public class ProduceActionTest {
                 Optional.empty(),
                 Optional.of("bob"),
                 true))
-        .andThrow(
-            Errors.invalidPayloadException(
-                "Schema Registry must be configured when using schemas."));
+        .andThrow(schemaError);
     replay(schemaManagerProvider, schemaManagerMock);
     Provider<RecordSerializer> recordSerializerProvider =
         getRecordSerializerProvider(errorSchemaRegistry);

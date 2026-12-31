@@ -15,6 +15,7 @@
 
 package io.confluent.kafkarest.v2;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.StreamReadConstraints;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.confluent.kafkarest.ConsumerInstanceId;
@@ -61,12 +62,12 @@ public class JsonKafkaConsumerState extends KafkaConsumerState<byte[], byte[], O
 
     if (record.key() != null) {
       approxSize += record.key().length;
-      key = deserialize(record.key());
+      key = deserialize(record, record.key(), "key");
     }
 
     if (record.value() != null) {
       approxSize += record.value().length;
-      value = deserialize(record.value());
+      value = deserialize(record, record.value(), "value");
     }
 
     return new ConsumerRecordAndSize<>(
@@ -75,11 +76,21 @@ public class JsonKafkaConsumerState extends KafkaConsumerState<byte[], byte[], O
         approxSize);
   }
 
-  private Object deserialize(byte[] data) {
+  private static Object deserialize(
+      ConsumerRecord<byte[], byte[]> record, byte[] data, String part) {
     try {
       return objectMapper.readValue(data, Object.class);
     } catch (Exception e) {
-      throw new SerializationException(e);
+      // Say which record is not JSON: the consumer stays stuck on it until it is skipped.
+      String reason =
+          e instanceof JsonProcessingException
+              ? ((JsonProcessingException) e).getOriginalMessage()
+              : e.getMessage();
+      throw new SerializationException(
+          String.format(
+              "Error deserializing %s of the record in partition %s-%d at offset %d as JSON: %s",
+              part, record.topic(), record.partition(), record.offset(), reason),
+          e);
     }
   }
 }

@@ -28,6 +28,7 @@ import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableList;
 import io.confluent.kafkarest.common.CompletableFutures;
 import io.confluent.kafkarest.exceptions.BadRequestException;
+import io.confluent.kafkarest.exceptions.KafkaRestExceptionMapper;
 import io.confluent.kafkarest.exceptions.ProduceRequestTooLargeException;
 import io.confluent.kafkarest.exceptions.RestConstraintViolationExceptionMapper;
 import io.confluent.kafkarest.exceptions.StatusCodeException;
@@ -35,7 +36,6 @@ import io.confluent.kafkarest.exceptions.v3.ErrorResponse;
 import io.confluent.kafkarest.exceptions.v3.V3ExceptionMapper;
 import io.confluent.kafkarest.requestlog.CustomLog.ProduceRecordErrorCounter;
 import io.confluent.rest.entities.ErrorMessage;
-import io.confluent.rest.exceptions.KafkaExceptionMapper;
 import io.confluent.rest.exceptions.RestConstraintViolationException;
 import io.confluent.rest.exceptions.WebApplicationExceptionMapper;
 import jakarta.annotation.Nullable;
@@ -103,7 +103,11 @@ public abstract class StreamingResponse<T> {
               response -> ((ErrorMessage) response.getEntity()).getErrorCode(),
               response -> ((ErrorMessage) response.getEntity()).getMessage())
           .setDefaultMapper(
-              new KafkaExceptionMapper(/* restConfig= */ null),
+              // KafkaRestExceptionMapper, not KafkaExceptionMapper, so that a
+              // SerializationException
+              // from the Schema Registry serializers gets the same status and message as in v2,
+              // rather than a 500 "Kafka error" that drops its cause.
+              new KafkaRestExceptionMapper(/* restConfig= */ null),
               response -> ((ErrorMessage) response.getEntity()).getErrorCode(),
               response -> ((ErrorMessage) response.getEntity()).getMessage())
           .build();

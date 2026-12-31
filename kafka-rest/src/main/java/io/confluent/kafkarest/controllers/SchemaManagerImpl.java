@@ -16,7 +16,6 @@
 package io.confluent.kafkarest.controllers;
 
 import static com.google.common.base.Preconditions.checkArgument;
-import static io.confluent.kafkarest.Errors.KAFKA_AUTHORIZATION_ERROR_CODE;
 import static java.util.Collections.emptyList;
 import static java.util.Objects.requireNonNull;
 
@@ -31,8 +30,7 @@ import io.confluent.kafkarest.Errors;
 import io.confluent.kafkarest.entities.EmbeddedFormat;
 import io.confluent.kafkarest.entities.RegisteredSchema;
 import io.confluent.kafkarest.exceptions.BadRequestException;
-import io.confluent.rest.exceptions.RestException;
-import jakarta.ws.rs.core.Response.Status;
+import io.confluent.kafkarest.exceptions.SerializationErrors;
 import java.io.IOException;
 import java.util.Optional;
 import org.apache.avro.SchemaParseException;
@@ -340,15 +338,11 @@ final class SchemaManagerImpl implements SchemaManager {
 
   private static RuntimeException handleRestClientException(
       Exception cause, String message, Object... args) {
-    if (cause instanceof RestClientException
-        && ((RestClientException) cause).getErrorCode() == KAFKA_AUTHORIZATION_ERROR_CODE) {
-      return new RestException(
-          String.format(message, args),
-          Status.FORBIDDEN.getStatusCode(),
-          KAFKA_AUTHORIZATION_ERROR_CODE,
-          cause);
-    } else {
-      return Errors.messageSerializationException(String.format(message, args), cause);
-    }
+    String formatted = String.format(message, args);
+    // 401/403/429 from Schema Registry, or Schema Registry down or unreachable, are not the
+    // request's fault; anything else (unknown subject or schema, invalid schema) is.
+    return SerializationErrors.schemaRegistryFailure(cause, formatted)
+        .<RuntimeException>map(e -> e)
+        .orElseGet(() -> Errors.messageSerializationException(formatted, cause));
   }
 }
