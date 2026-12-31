@@ -202,12 +202,13 @@ public class ProduceControllerImplTest {
 
     // MockProducer does not set timestamp, serializedKeySize, and serializedValueSize,
     // so we only need to confirm offset and partition.
+    // RoundRobinPartitioner starts from a random partition, then goes to the next one.
     int expectedOffset = 0;
-    assertEquals(0, result1.join().getPartitionId());
+    int firstPartition = result1.join().getPartitionId();
     assertEquals(expectedOffset, result1.join().getOffset());
-    assertEquals(1, result2.join().getPartitionId());
+    assertEquals((firstPartition + 1) % 3, result2.join().getPartitionId());
     assertEquals(expectedOffset, result2.join().getOffset());
-    assertEquals(2, result3.join().getPartitionId());
+    assertEquals((firstPartition + 2) % 3, result3.join().getPartitionId());
     assertEquals(expectedOffset, result3.join().getOffset());
 
     assertProducerRecordsEquals(
@@ -412,12 +413,13 @@ public class ProduceControllerImplTest {
 
     // MockProducer does not set timestamp, serializedKeySize, and serializedValueSize,
     // so we only need to confirm offset and partition.
+    // RoundRobinPartitioner starts from a random partition, then goes to the next one.
     int expectedOffset = 0;
-    assertEquals(0, result1.join().getPartitionId());
+    int firstPartition = result1.join().getPartitionId();
     assertEquals(expectedOffset, result1.join().getOffset());
-    assertEquals(1, result2.join().getPartitionId());
+    assertEquals((firstPartition + 1) % 3, result2.join().getPartitionId());
     assertEquals(expectedOffset, result2.join().getOffset());
-    assertEquals(2, result3.join().getPartitionId());
+    assertEquals((firstPartition + 2) % 3, result3.join().getPartitionId());
     assertEquals(expectedOffset, result3.join().getOffset());
 
     assertProducerRecordsEquals(
